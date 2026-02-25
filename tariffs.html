@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tariffs & Trade — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Tariffs & Trade
+                            </div>
+                            <h1>Tariffs & Trade Flows</h1>
+                            <p>HS-chapter tariff schedules, MFN vs CEPA rate comparisons, and bilateral trade corridor
+                                analytics.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportTariffs()">📥 Export CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Tariff Schedule Report')">📄 PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid-4 section animate-fade-in-delay-1">
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-gold">📉</div>
+                        <div class="kpi-label">UAE Standard MFN Rate</div>
+                        <div class="kpi-value">5%</div>
+                        <div class="kpi-change up">↓ 0% for CEPAs</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-blue">📦</div>
+                        <div class="kpi-label">HS Chapters Tracked</div>
+                        <div class="kpi-value" id="chapCount">0</div>
+                        <div class="kpi-change up">↑ Full HS schedule</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-teal">🌐</div>
+                        <div class="kpi-label">Trade Corridors</div>
+                        <div class="kpi-value" id="corridorCount">0</div>
+                        <div class="kpi-change up">↑ +2 new 2024</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-icon icon-green">💱</div>
+                        <div class="kpi-label">Total Trade Volume</div>
+                        <div class="kpi-value" id="tradeTotal">—</div>
+                        <div class="kpi-change up">↑ $85.2B — Energy</div>
+                    </div>
+                </div>
+
+                <div class="tabs" id="tariffTabs">
+                    <div class="tab active" data-tab="schedule">HS Schedule</div>
+                    <div class="tab" data-tab="comparison">Sector Comparison</div>
+                    <div class="tab" data-tab="corridors">Trade Corridors</div>
+                </div>
+
+                <!-- HS Schedule Tab -->
+                <div id="tab-schedule">
+                    <div class="filters-bar animate-fade-in-delay-2" style="margin-bottom:var(--space-4)">
+                        <div class="filter-label">Filter:</div>
+                        <select id="rateFilter">
+                            <option value="">All Rates</option>
+                            <option value="zero">Zero Rate (0%)</option>
+                            <option value="five">5% Rate</option>
+                            <option value="high">High Rate (>10%)</option>
+                        </select>
+                        <select id="volumeSort">
+                            <option value="desc">Sort: Volume ↓</option>
+                            <option value="asc">Sort: Volume ↑</option>
+                        </select>
+                        <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="hsSearch"
+                                placeholder="Search HS chapter..." /></div>
+                        <span class="text-muted" id="hsCount" style="font-size:.8rem"></span>
+                    </div>
+                    <div class="card">
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>HS Code</th>
+                                        <th>Description</th>
+                                        <th>MFN Rate (UAE)</th>
+                                        <th>CEPA Rate (India)</th>
+                                        <th>CEPA Rate (Indonesia)</th>
+                                        <th>CEPA Rate (Turkey)</th>
+                                        <th>Trade Vol. (USD M)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="hsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sector Comparison Tab -->
+                <div id="tab-comparison" class="hidden">
+                    <div class="grid-2 section">
+                        <div class="card">
+                            <div class="card-title"><span class="title-dot"></span>MFN Rates by Sector & Country (%)
+                            </div>
+                            <div class="chart-container" style="height:340px"><canvas id="sectorMFNChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="card">
+                            <div class="card-title"><span class="title-dot"></span>Tariff Rate Comparison: MFN vs CEPA
+                            </div>
+                            <div class="chart-container" style="height:340px"><canvas id="mfnVsCepaChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Corridors Tab -->
+                <div id="tab-corridors" class="hidden">
+                    <div class="grid-2 section">
+                        <div class="card">
+                            <div class="card-title"><span class="title-dot"></span>Trade Corridor Growth Year-over-Year
+                                (%)</div>
+                            <div class="chart-container" style="height:320px"><canvas id="corridorChart"></canvas></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-title"><span class="title-dot"></span>Top Trade Corridors by Volume</div>
+                            <div id="corridorList"></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Tariffs & Trade Flows', 'Ministry of Investment • HS Schedule & Corridors');
+        AIWidget.init();
+        let tariffData = null;
+
+        async function loadPage() {
+            tariffData = await DataService.getTariffs();
+            const chapters = tariffData.hsChapters || [];
+            const corridors = tariffData.tradeGrowthCorridors || [];
+            const totalVol = (chapters.reduce((s, c) => s + (c.tradeVolume || 0), 0) / 1000).toFixed(0);
+            document.getElementById('chapCount').textContent = chapters.length;
+            document.getElementById('corridorCount').textContent = corridors.length;
+            document.getElementById('tradeTotal').textContent = '$' + totalVol + 'B';
+            renderHSTable();
+            renderSectorChart();
+            renderCorridors();
+        }
+
+        function getFilteredChapters() {
+            let data = [...(tariffData?.hsChapters || [])];
+            const rate = document.getElementById('rateFilter').value;
+            const search = document.getElementById('hsSearch').value.toLowerCase();
+            const sort = document.getElementById('volumeSort').value;
+            if (rate === 'zero') data = data.filter(c => c.mfnUAE === 0);
+            if (rate === 'five') data = data.filter(c => c.mfnUAE === 5);
+            if (rate === 'high') data = data.filter(c => c.mfnUAE > 10);
+            if (search) data = data.filter(c => c.code.includes(search) || c.description.toLowerCase().includes(search));
+            data.sort((a, b) => sort === 'desc' ? b.tradeVolume - a.tradeVolume : a.tradeVolume - b.tradeVolume);
+            return data;
+        }
+
+        function renderHSTable() {
+            const data = getFilteredChapters();
+            document.getElementById('hsCount').textContent = data.length + ' chapters';
+            document.getElementById('hsTableBody').innerHTML = data.map(c => `
+    <tr>
+      <td class="td-primary font-mono">HS ${c.code}</td>
+      <td>${c.description}</td>
+      <td><span class="badge ${c.mfnUAE === 0 ? 'badge-success' : c.mfnUAE > 10 ? 'badge-danger' : 'badge-warning'}">${c.mfnUAE}%</span></td>
+      <td><span class="badge badge-success">${c.cepaIndia}%</span></td>
+      <td><span class="badge badge-success">${c.cepaIndonesia}%</span></td>
+      <td><span class="badge ${c.cepaTurkey === 0 ? 'badge-success' : 'badge-info'}">${c.cepaTurkey}%</span></td>
+      <td>${(c.tradeVolume || 0).toLocaleString()}</td>
+    </tr>`).join('');
+        }
+
+        function renderSectorChart() {
+            const sm = tariffData?.sectorMFNRates || {};
+            Charts.bar('sectorMFNChart', {
+                labels: sm.sectors || [],
+                datasets: Object.entries(sm.countries || {}).map(([name, data], i) => ({ label: name, data, color: Charts.PALETTE[i % Charts.PALETTE.length] }))
+            });
+            // MFN vs CEPA for CEPA agreements
+            const agreements = [...CEPA_DATA].filter(a => a.avgCEPARate < a.avgMFNRate).slice(0, 8);
+            Charts.bar('mfnVsCepaChart', {
+                labels: agreements.map(a => a.name.replace('UAE-', '').replace(' CEPA', '')),
+                datasets: [
+                    { label: 'MFN Rate %', data: agreements.map(a => a.avgMFNRate), color: '#ef4444' },
+                    { label: 'CEPA Rate %', data: agreements.map(a => a.avgCEPARate), color: '#22c55e' }
+                ]
+            });
+        }
+
+        function renderCorridors() {
+            const corridors = tariffData?.tradeGrowthCorridors || [];
+            Charts.bar('corridorChart', {
+                labels: corridors.map(c => c.corridor),
+                datasets: [
+                    { label: '2023 %', data: corridors.map(c => c.growth2023), color: '#c9a227' },
+                    { label: '2024 %', data: corridors.map(c => c.growth2024), color: '#3b7cff' },
+                    { label: '2025 %', data: corridors.map(c => c.growth2025), color: '#00c8e0' }
+                ], horizontal: true
+            });
+            document.getElementById('corridorList').innerHTML = corridors.map(c => `
+    <div class="analytics-metric">
+      <div class="metric-name">🔗 ${c.corridor}</div>
+      <div class="metric-bar-wrap" style="max-width:100px"><div class="metric-bar-fill" style="width:${Math.min(100, (c.growth2024 || 0) * 2)}%"></div></div>
+      <div class="metric-value">${c.growth2024 || 0}% (2024)</div>
+    </div>`).join('');
+        }
+
+        function exportTariffs() { if (tariffData) ReportGenerator.exportTariffs(tariffData.hsChapters || []); }
+
+        // Tabs
+        document.getElementById('tariffTabs')?.addEventListener('click', e => {
+            const tab = e.target.dataset.tab;
+            if (!tab) return;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            e.target.classList.add('active');
+            ['schedule', 'comparison', 'corridors'].forEach(t => {
+                const el = document.getElementById('tab-' + t);
+                if (el) el.classList.toggle('hidden', t !== tab);
+            });
+        });
+        ['rateFilter', 'volumeSort'].forEach(id => document.getElementById(id)?.addEventListener('change', renderHSTable));
+        document.getElementById('hsSearch')?.addEventListener('input', renderHSTable);
+        loadPage();
+    </script>
+</body>
+
+</html>

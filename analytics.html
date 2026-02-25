@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Platform Analytics — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Analytics</div>
+                            <h1>Platform Analytics Dashboard</h1>
+                            <p>Real-time engagement metrics, user geography, feature usage, and platform growth
+                                tracking.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <select class="form-control" id="periodSelect" style="width:140px">
+                                <option value="30">Last 30 days</option>
+                                <option value="7">Last 7 days</option>
+                                <option value="90">Last 90 days</option>
+                            </select>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Platform Analytics Report')">📄 PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI Row -->
+                <div class="grid-4 section animate-fade-in-delay-1" id="analyticsKpis"></div>
+
+                <!-- Sessions + Top Pages -->
+                <div class="grid-2 section animate-fade-in-delay-2">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Daily Sessions (Last 30 Days)</div>
+                        <div class="chart-container" style="height:260px"><canvas id="sessionsChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Top Pages by Views</div>
+                        <div id="topPagesList"></div>
+                    </div>
+                </div>
+
+                <!-- Device + Geography -->
+                <div class="grid-2 section">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Sessions by Device Type</div>
+                        <div class="chart-container" style="height:260px"><canvas id="deviceChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Users by Geography (Top 10)</div>
+                        <div id="geoList"></div>
+                    </div>
+                </div>
+
+                <!-- Feature Usage + Weekly Growth -->
+                <div class="grid-2 section">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Feature Usage (Interactions)</div>
+                        <div class="chart-container" style="height:280px"><canvas id="featureChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Weekly Active Users</div>
+                        <div class="chart-container" style="height:280px"><canvas id="weeklyChart"></canvas></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Platform Analytics', 'Ministry of Investment • Platform Usage Intelligence');
+        AIWidget.init();
+
+        async function loadPage() {
+            const data = await DataService.getAnalytics();
+            const k = data.kpis;
+
+            // KPIs
+            document.getElementById('analyticsKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-icon icon-blue">👤</div><div class="kpi-label">Total Users</div><div class="kpi-value">${k.totalUsers.toLocaleString()}</div><div class="kpi-change up">↑ +31% MoM</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-gold">📊</div><div class="kpi-label">Total Sessions</div><div class="kpi-value">${k.totalSessions.toLocaleString()}</div><div class="kpi-change up">↑ +34% MoM</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-teal">⏱</div><div class="kpi-label">Avg Session Duration</div><div class="kpi-value">${k.avgSessionDuration}</div><div class="kpi-change up">↑ +1m 12s vs last period</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-green">📥</div><div class="kpi-label">Reports Downloaded</div><div class="kpi-value">${k.reportsDownloaded.toLocaleString()}</div><div class="kpi-change up">↑ +28% MoM</div></div>`;
+
+            // Daily Sessions
+            Charts.line('sessionsChart', {
+                labels: data.dailyLabels,
+                datasets: [{ label: 'Daily Sessions', data: data.dailySessions, color: '#3b7cff', fill: true }],
+                yLabel: 'Sessions'
+            });
+
+            // Top Pages
+            document.getElementById('topPagesList').innerHTML = data.topPages.map(p => `
+    <div class="analytics-metric">
+      <div class="metric-name">📄 ${p.page}</div>
+      <div class="metric-bar-wrap" style="max-width:90px"><div class="metric-bar-fill" style="width:${Math.round(p.views / data.topPages[0].views * 100)}%"></div></div>
+      <div class="metric-value">${p.views.toLocaleString()}</div>
+    </div>`).join('');
+
+            // Device Chart
+            Charts.donut('deviceChart', {
+                labels: data.deviceBreakdown.map(d => d.device),
+                data: data.deviceBreakdown.map(d => d.sessions),
+                colors: ['#c9a227', '#3b7cff', '#00c8e0']
+            });
+
+            // Geography
+            document.getElementById('geoList').innerHTML = data.userGeography.map(g => `
+    <div class="analytics-metric">
+      <div class="metric-name">${g.country}</div>
+      <div class="metric-bar-wrap"><div class="metric-bar-fill" style="width:${g.pct * 2.5}%"></div></div>
+      <div class="metric-value">${g.pct}%</div>
+    </div>`).join('');
+
+            // Feature Usage
+            Charts.bar('featureChart', {
+                labels: data.featureUsage.map(f => f.feature),
+                datasets: [{
+                    label: 'Interactions', data: data.featureUsage.map(f => f.uses),
+                    colors: data.featureUsage.map((_, i) => Charts.PALETTE[i % Charts.PALETTE.length] + 'cc')
+                }],
+                horizontal: true
+            });
+
+            // Weekly Users
+            Charts.line('weeklyChart', {
+                labels: data.weeklyLabels,
+                datasets: [{ label: 'Weekly Active Users', data: data.weeklyUsers, color: '#c9a227', fill: true }]
+            });
+        }
+
+        loadPage();
+    </script>
+</body>
+
+</html>

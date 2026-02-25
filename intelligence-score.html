@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Investment Intelligence Score — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Investment Score
+                            </div>
+                            <h1>Investment Intelligence Score</h1>
+                            <p>Composite investment attractiveness scorecard — calculated from 7 weighted dimensions of
+                                economic, regulatory, and market data.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportScores()">📥 Export CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Investment Intelligence Scorecard')">📄 PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Score Methodology -->
+                <div class="gradient-card-gold section animate-fade-in-delay-1" style="margin-bottom:var(--space-6)">
+                    <div class="flex-between flex-wrap gap-4">
+                        <div>
+                            <div
+                                style="font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--color-gold);margin-bottom:var(--space-2)">
+                                Score Methodology</div>
+                            <div style="display:flex;flex-wrap:wrap;gap:var(--space-3)">
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">Tariff
+                                    Reduction: 20%</span>
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">FDI Growth:
+                                    20%</span>
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">Ease of
+                                    Business: 18%</span>
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">Policy Reform
+                                    Index: 15%</span>
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">GDP Growth:
+                                    12%</span>
+                                <span class="badge badge-gold"
+                                    style="font-size:.75rem;padding:5px 12px">Competitiveness: 10%</span>
+                                <span class="badge badge-gold" style="font-size:.75rem;padding:5px 12px">Trade Openness:
+                                    5%</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-3">
+                            <div style="text-align:center">
+                                <div style="font-size:1.6rem;font-weight:700;color:var(--color-success)">80+</div>
+                                <div style="font-size:.72rem;color:var(--color-text-muted)">Excellent</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div style="font-size:1.6rem;font-weight:700;color:var(--color-accent-cyan)">65–79</div>
+                                <div style="font-size:.72rem;color:var(--color-text-muted)">Good</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div style="font-size:1.6rem;font-weight:700;color:var(--color-warning)">50–64</div>
+                                <div style="font-size:.72rem;color:var(--color-text-muted)">Fair</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div style="font-size:1.6rem;font-weight:700;color:var(--color-danger)">&lt;50</div>
+                                <div style="font-size:.72rem;color:var(--color-text-muted)">Developing</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filter -->
+                <div class="filters-bar animate-fade-in-delay-2">
+                    <div class="filter-label">Filter:</div>
+                    <select id="regionScore">
+                        <option value="">All Regions</option>
+                    </select>
+                    <select id="bandFilter">
+                        <option value="0">All Bands</option>
+                        <option value="80">Excellent (80+)</option>
+                        <option value="65">Good (65+)</option>
+                        <option value="50">Fair (50+)</option>
+                    </select>
+                    <select id="sortScore">
+                        <option value="score">Sort: Score</option>
+                        <option value="fdiGrowth">FDI Growth</option>
+                        <option value="gdpGrowth">GDP Growth</option>
+                    </select>
+                    <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="searchScore"
+                            placeholder="Search country..." /></div>
+                </div>
+
+                <!-- Top 3 Podium -->
+                <div class="grid-3 section animate-fade-in-delay-2" id="podium"></div>
+
+                <!-- Score Gauges Grid -->
+                <div class="section">
+                    <div class="section-header">
+                        <h3>Full Country Scorecards</h3>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--space-4)"
+                        id="scoreGrid"></div>
+                </div>
+
+                <!-- Charts -->
+                <div class="grid-2 section">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Score Radar — Select Country</div>
+                        <div class="flex gap-3" style="margin-bottom:var(--space-4)">
+                            <select class="form-control" id="radarCountry" style="max-width:200px"></select>
+                            <select class="form-control" id="radarCountry2" style="max-width:200px">
+                                <option value="">Compare with...</option>
+                            </select>
+                        </div>
+                        <div class="chart-container" style="height:300px"><canvas id="radarChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Full Leaderboard</div>
+                        <div id="fullLeaderboard"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Investment Intelligence Score', 'Ministry of Investment • Country Rankings');
+        AIWidget.init();
+        let ranked = [];
+
+        async function loadPage() {
+            const countries = await DataService.getCountries();
+            ranked = ScoreEngine.rankCountries(countries);
+
+            // Region filter
+            const regions = [...new Set(countries.map(c => c.region))].sort();
+            const rf = document.getElementById('regionScore');
+            regions.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = r; rf.appendChild(o); });
+
+            // Radar country pickers
+            const rc = document.getElementById('radarCountry');
+            const rc2 = document.getElementById('radarCountry2');
+            countries.forEach(c => {
+                [rc, rc2].forEach(sel => { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.flag} ${c.name}`; sel.appendChild(o); });
+            });
+            rc.value = 'ae';
+            renderAll();
+            renderRadar();
+        }
+
+        function getFiltered() {
+            const region = document.getElementById('regionScore').value;
+            const minScore = +document.getElementById('bandFilter').value || 0;
+            const sort = document.getElementById('sortScore').value;
+            const search = document.getElementById('searchScore').value.toLowerCase();
+            let data = [...ranked];
+            if (region) data = data.filter(c => c.region === region);
+            if (minScore) data = data.filter(c => c.score >= minScore);
+            if (search) data = data.filter(c => c.name.toLowerCase().includes(search));
+            if (sort !== 'score') data.sort((a, b) => b[sort] - a[sort]);
+            return data;
+        }
+
+        function renderAll() {
+            const data = getFiltered();
+
+            // Podium
+            const top3 = data.slice(0, 3);
+            const podiumOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
+            const sizes = ['1.1', '1.4', '1.0'];
+            const medals = ['🥈', '🥇', '🥉'];
+            document.getElementById('podium').innerHTML = podiumOrder.map((c, i) => `
+    <div class="card" style="text-align:center;padding:var(--space-8) var(--space-5);border-color:${i === 1 ? 'var(--color-border-gold)' : 'var(--color-border)'};${i === 1 ? 'box-shadow:var(--shadow-gold)' : ''}">
+      <div style="font-size:2rem;margin-bottom:var(--space-2)">${medals[i]}</div>
+      <div style="font-size:${sizes[i]}rem;font-weight:700;margin-bottom:var(--space-1)">Rank #${c.rank}</div>
+      <div style="font-size:2.2rem;margin-bottom:var(--space-2)">${c.flag}</div>
+      <div style="font-weight:700;font-size:1rem;margin-bottom:var(--space-3)">${c.name}</div>
+      <div class="compare-score ${c.class}">${c.score}</div>
+      <div class="compare-label">${c.label}</div>
+      <div class="progress-bar-wrap" style="margin-top:var(--space-3)"><div class="progress-bar-fill progress-gold" style="width:${c.score}%"></div></div>
+    </div>`).join('');
+
+            // Score Grid (gauges)
+            document.getElementById('scoreGrid').innerHTML = data.map(c => {
+                const g = ScoreEngine.getGaugeParams(c.score, 38);
+                return `<div class="card" style="padding:var(--space-5);text-align:center" onclick="selectInRadar('${c.id}')">
+      <div class="flex-between" style="margin-bottom:var(--space-3)">
+        <div class="country-flag" style="text-align:left"><span style="font-size:1.4rem">${c.flag}</span><div class="country-info"><div class="country-name" style="font-size:.85rem">${c.name}</div><div class="country-region">${c.region}</div></div></div>
+        <span class="badge ${c.rank <= 3 ? 'badge-gold' : 'badge-muted'}">#${c.rank}</span>
+      </div>
+      <svg width="90" height="90" viewBox="0 0 90 90" style="transform:rotate(-90deg)">
+        <circle cx="45" cy="45" r="${g.radius}" fill="none" stroke="var(--color-bg-surface)" stroke-width="${g.strokeWidth}" />
+        <circle cx="45" cy="45" r="${g.radius}" fill="none" stroke="${c.hex}" stroke-width="${g.strokeWidth}"
+          stroke-dasharray="${g.circumference}" stroke-dashoffset="${g.dashOffset}" stroke-linecap="round" style="transition:stroke-dashoffset 1s ease" />
+      </svg>
+      <div style="margin-top:-62px;position:relative;z-index:1;font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:${c.hex}">${c.score}</div>
+      <div style="font-size:.7rem;color:var(--color-text-muted);margin-top:var(--space-5)">${c.label}</div>
+    </div>`;
+            }).join('');
+
+            // Full Leaderboard
+            document.getElementById('fullLeaderboard').innerHTML = data.map(c => `
+    <div class="leaderboard-item">
+      <div class="leaderboard-rank ${c.rank <= 3 ? 'top-' + c.rank : ''}">${c.rank}</div>
+      <div class="country-flag" style="flex:1"><span style="font-size:1.2rem">${c.flag}</span><div class="country-info"><div class="country-name" style="font-size:.8rem">${c.name}</div></div></div>
+      <div style="text-align:right">
+        <strong class="${c.class}">${c.score}</strong>
+        <div class="progress-bar-wrap" style="width:70px;margin-top:3px"><div class="progress-bar-fill progress-gold" style="width:${c.score}%"></div></div>
+      </div>
+    </div>`).join('');
+        }
+
+        function selectInRadar(id) {
+            document.getElementById('radarCountry').value = id;
+            renderRadar();
+        }
+
+        function renderRadar() {
+            const id1 = document.getElementById('radarCountry').value;
+            const id2 = document.getElementById('radarCountry2').value;
+            const c1 = COUNTRIES_DATA.find(c => c.id === id1);
+            if (!c1) return;
+            const datasets = [{ label: c1.name, data: Object.values(ScoreEngine.calculateSubScores(c1)).map(v => Math.round(v)), color: '#c9a227' }];
+            if (id2) {
+                const c2 = COUNTRIES_DATA.find(c => c.id === id2);
+                if (c2) datasets.push({ label: c2.name, data: Object.values(ScoreEngine.calculateSubScores(c2)).map(v => Math.round(v)), color: '#3b7cff' });
+            }
+            Charts.radar('radarChart', {
+                labels: ['Tariff Reduction', 'FDI Growth', 'Ease of Biz', 'Policy Reform', 'GDP Growth', 'Competitiveness', 'Trade Openness'],
+                datasets
+            });
+        }
+
+        function exportScores() { ReportGenerator.exportScores(getFiltered()); }
+
+        ['regionScore', 'bandFilter', 'sortScore'].forEach(id => document.getElementById(id)?.addEventListener('change', renderAll));
+        document.getElementById('searchScore')?.addEventListener('input', renderAll);
+        ['radarCountry', 'radarCountry2'].forEach(id => document.getElementById(id)?.addEventListener('change', renderRadar));
+        loadPage();
+    </script>
+</body>
+
+</html>

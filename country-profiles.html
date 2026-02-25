@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Country Profiles — Investment Intelligence Platform</title>
+    <meta name="description"
+        content="Explore detailed country investment profiles with GDP, FDI, economic indicators, and sector analysis." />
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Country Profiles
+                            </div>
+                            <h1>Country Profiles</h1>
+                            <p>Explore investment intelligence for 20 countries — GDP, FDI, economic indicators, and
+                                sector opportunities.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportCurrentData()">📥 Export
+                                CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Country Profile Report')">📄 Export PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Report CTA -->
+                <div class="report-cta-bar">
+                    <div class="report-cta-text"><strong>Investor Tip:</strong> Select any country below to view full
+                        economic profile, CEPA agreements, and sector opportunities.</div>
+                    <div class="report-cta-buttons">
+                        <button class="btn btn-secondary btn-sm" id="compareBtn" onclick="toggleCompare()">⚖️ Compare
+                            Mode</button>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="filters-bar animate-fade-in-delay-1">
+                    <div class="filter-label">Filter:</div>
+                    <select id="regionFilter">
+                        <option value="">All Regions</option>
+                    </select>
+                    <select id="scoreFilter">
+                        <option value="0">All Score Bands</option>
+                        <option value="80">Excellent (80+)</option>
+                        <option value="65">Good (65+)</option>
+                        <option value="50">Fair (50+)</option>
+                    </select>
+                    <select id="sortFilter">
+                        <option value="investmentScore">Sort: Investment Score</option>
+                        <option value="fdiInflow">Sort: FDI Inflow</option>
+                        <option value="gdp">Sort: GDP</option>
+                        <option value="gdpGrowth">Sort: GDP Growth</option>
+                        <option value="easeOfBusiness">Sort: Ease of Business</option>
+                    </select>
+                    <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="searchFilter"
+                            placeholder="Search country..." /></div>
+                    <div class="filter-divider"></div>
+                    <span class="text-muted" id="resultCount" style="font-size:.8rem;white-space:nowrap"></span>
+                </div>
+
+                <!-- Split Layout: Country List + Detail Panel -->
+                <div class="split-layout">
+                    <div class="split-panel" id="countryList"></div>
+                    <div>
+                        <!-- Detail Cards -->
+                        <div id="countryDetail">
+                            <div class="empty-state">
+                                <div class="empty-icon">🌍</div>
+                                <p>Select a country from the list to view its full intelligence profile</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+
+    <script>
+        Nav.init('Country Profiles', 'Ministry of Investment • 20 Countries');
+        AIWidget.init();
+
+        let allCountries = [], selectedId = null, compareIds = [], compareMode = false;
+
+        async function loadPage() {
+            allCountries = await DataService.getCountries();
+            // Populate region filter
+            const regions = [...new Set(allCountries.map(c => c.region))].sort();
+            const rf = document.getElementById('regionFilter');
+            regions.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = r; rf.appendChild(o); });
+            renderList(allCountries);
+            // Auto-select first
+            if (allCountries.length) showDetail(allCountries[0].id);
+        }
+
+        function getFiltered() {
+            const region = document.getElementById('regionFilter').value;
+            const minScore = +document.getElementById('scoreFilter').value || 0;
+            const sortKey = document.getElementById('sortFilter').value;
+            const search = document.getElementById('searchFilter').value.toLowerCase();
+            let data = [...allCountries];
+            if (region) data = data.filter(c => c.region === region);
+            if (minScore) data = data.filter(c => c.investmentScore >= minScore);
+            if (search) data = data.filter(c => c.name.toLowerCase().includes(search) || c.region.toLowerCase().includes(search));
+            data.sort((a, b) => sortKey === 'easeOfBusiness' ? a[sortKey] - b[sortKey] : b[sortKey] - a[sortKey]);
+            return data;
+        }
+
+        function renderList(countries) {
+            document.getElementById('resultCount').textContent = `${countries.length} countries`;
+            document.getElementById('countryList').innerHTML = countries.map(c => {
+                const score = ScoreEngine.calculateScore(c);
+                return `<div class="country-list-item ${c.id === selectedId ? 'selected' : ''}" onclick="showDetail('${c.id}')" id="li-${c.id}">
+      <span style="font-size:1.6rem">${c.flag}</span>
+      <div class="country-info">
+        <div class="country-name">${c.name}</div>
+        <div class="country-region">${c.region}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="font-bold ${score.class}" style="font-size:1rem">${score.score}</div>
+        <div style="font-size:.68rem;color:var(--color-text-muted)">${score.label}</div>
+      </div>
+      <span class="item-arrow">›</span>
+    </div>`;
+            }).join('');
+        }
+
+        async function showDetail(id) {
+            selectedId = id;
+            document.querySelectorAll('.country-list-item').forEach(el => el.classList.remove('selected'));
+            document.getElementById('li-' + id)?.classList.add('selected');
+            const c = await DataService.getCountry(id);
+            if (!c) return;
+            const score = ScoreEngine.calculateScore(c);
+            const gauge = ScoreEngine.getGaugeParams(score.score, 45);
+            const cepaForCountry = CEPA_DATA.filter(a => a.country1 === c.name || a.country2 === c.name);
+
+            document.getElementById('countryDetail').innerHTML = `
+    <div class="card" style="margin-bottom:var(--space-5)">
+      <div class="flex-between mb-4">
+        <div class="country-flag" style="gap:var(--space-4)">
+          <span style="font-size:2.8rem">${c.flag}</span>
+          <div>
+            <h2 style="margin:0">${c.name}</h2>
+            <div class="text-muted" style="font-size:.85rem">${c.region} · ${c.capital} · ${c.currency}</div>
+          </div>
+        </div>
+        <div class="gauge-container">
+          <svg width="110" height="110" class="gauge-svg" viewBox="0 0 100 100">
+            <circle class="gauge-track" cx="50" cy="50" r="${gauge.radius}" stroke-width="${gauge.strokeWidth}" />
+            <circle class="${score.fillClass} gauge-fill" cx="50" cy="50" r="${gauge.radius}" stroke-width="${gauge.strokeWidth}"
+              stroke-dasharray="${gauge.circumference}" stroke-dashoffset="${gauge.dashOffset}" />
+          </svg>
+          <div class="gauge-value ${score.class}" style="margin-top:-74px;position:relative;z-index:1">${score.score}</div>
+          <div class="gauge-label" style="margin-top:4px">${score.label}</div>
+        </div>
+      </div>
+      <p style="font-size:.875rem;color:var(--color-text-secondary);line-height:1.7">${c.description}</p>
+    </div>
+    <div class="grid-3 mb-6">
+      <div class="gradient-card-gold"><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted)">GDP</div><div style="font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:var(--color-gold-light)">$${c.gdp.toLocaleString()}B</div><div style="font-size:.8rem;color:${c.gdpGrowth > 0 ? 'var(--color-success)' : 'var(--color-danger)'}">${c.gdpGrowth > 0 ? '↑' : '↓'} ${Math.abs(c.gdpGrowth)}% growth</div></div>
+      <div class="gradient-card-blue"><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted)">FDI Inflow</div><div style="font-family:var(--font-display);font-size:1.6rem;font-weight:700;color:var(--color-accent-blue)">$${c.fdiInflow}B</div><div style="font-size:.8rem;color:${c.fdiGrowth > 0 ? 'var(--color-success)' : 'var(--color-danger)'}">${c.fdiGrowth > 0 ? '↑' : '↓'} ${Math.abs(c.fdiGrowth)}% YoY</div></div>
+      <div class="card" style="padding:var(--space-4)"><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--color-text-muted)">Ease of Business</div><div style="font-family:var(--font-display);font-size:1.6rem;font-weight:700">Rank #${c.easeOfBusiness}</div><div style="font-size:.8rem;color:var(--color-text-muted)">World Bank</div></div>
+    </div>
+    <div class="grid-2 mb-6">
+      <div class="card">
+        <div class="card-title"><span class="title-dot"></span>Key Economic Stats</div>
+        <div class="stat-row"><span class="stat-key">GDP per Capita</span><span class="stat-val">$${c.gdpPerCapita?.toLocaleString()}</span></div>
+        <div class="stat-row"><span class="stat-key">Inflation</span><span class="stat-val">${c.inflation}%</span></div>
+        <div class="stat-row"><span class="stat-key">Unemployment</span><span class="stat-val">${c.unemployment}%</span></div>
+        <div class="stat-row"><span class="stat-key">Exports</span><span class="stat-val">$${c.exports}B</span></div>
+        <div class="stat-row"><span class="stat-key">Imports</span><span class="stat-val">$${c.imports}B</span></div>
+        <div class="stat-row"><span class="stat-key">Trade Balance</span><span class="stat-val ${c.tradeBalance > 0 ? 'text-success' : 'text-danger'}">$${c.tradeBalance}B</span></div>
+        <div class="stat-row"><span class="stat-key">Population</span><span class="stat-val">${c.population}M</span></div>
+        <div class="stat-row"><span class="stat-key">Competitiveness</span><span class="stat-val">${c.competitivenessIndex}/100</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="title-dot"></span>Score Breakdown</div>
+        ${Object.entries(ScoreEngine.calculateSubScores(c)).map(([k, v]) => `
+          <div style="margin-bottom:var(--space-3)">
+            <div class="flex-between" style="margin-bottom:4px"><span style="font-size:.78rem;color:var(--color-text-muted)">${k.replace(/([A-Z])/g, ' $1').trim()}</span><span style="font-size:.78rem;font-weight:700">${Math.round(v)}</span></div>
+            <div class="progress-bar-wrap"><div class="progress-bar-fill progress-${Math.round(v) >= 70 ? 'green' : Math.round(v) >= 50 ? 'gold' : 'red'}" style="width:${Math.round(v)}%"></div></div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="card mb-6">
+      <div class="card-title"><span class="title-dot"></span>GDP & FDI Trend (2013–2025)</div>
+      <div class="chart-container" style="height:240px"><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="card mb-6">
+      <div class="card-title"><span class="title-dot"></span>Key Investment Sectors</div>
+      <div class="flex gap-2" style="flex-wrap:wrap">
+        ${(c.keySectors || []).map(s => `<span class="badge badge-gold">${s}</span>`).join('')}
+      </div>
+    </div>
+    ${cepaForCountry.length ? `<div class="card"><div class="card-title"><span class="title-dot"></span>CEPA Agreements (${cepaForCountry.length})</div>
+      ${cepaForCountry.map(a => `<div class="stat-row"><span class="stat-key">${a.name}</span><span class="flex gap-2"><span class="badge badge-success">${a.status}</span><span class="badge badge-gold">${a.tariffReduction}% reduction</span></span></div>`).join('')}
+    </div>` : ''}`;
+
+            // FDI & GDP Trend Chart
+            const ed = c.economicData;
+            Charts.line('trendChart', {
+                labels: ed.years,
+                datasets: [
+                    { label: 'GDP (USD B)', data: ed.gdpSeries, color: '#c9a227' },
+                    { label: 'FDI Inflow (USD B)', data: ed.fdiSeries, color: '#3b7cff' }
+                ]
+            });
+        }
+
+        function exportCurrentData() {
+            const filtered = getFiltered();
+            ReportGenerator.exportCountries(filtered);
+        }
+        function toggleCompare() { compareMode = !compareMode; document.getElementById('compareBtn').textContent = compareMode ? '✕ Exit Compare' : '⚖️ Compare Mode'; }
+
+        ['regionFilter', 'scoreFilter', 'sortFilter'].forEach(id => document.getElementById(id)?.addEventListener('change', () => renderList(getFiltered())));
+        document.getElementById('searchFilter')?.addEventListener('input', () => renderList(getFiltered()));
+        loadPage();
+    </script>
+</body>
+
+</html>

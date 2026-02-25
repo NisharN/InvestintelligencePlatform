@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Policy Reforms — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Policy Reforms</div>
+                            <h1>Policy Reforms Timeline</h1>
+                            <p>Comprehensive tracking of investment-relevant regulatory changes, economic reforms, and
+                                policy innovations across 20 countries.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportData()">📥 Export CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Policy Reforms Report')">📄 PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid-4 section animate-fade-in-delay-1" id="policyKpis"></div>
+
+                <!-- Filters -->
+                <div class="filters-bar animate-fade-in-delay-2">
+                    <div class="filter-label">Filter:</div>
+                    <select id="countryFilter">
+                        <option value="">All Countries</option>
+                    </select>
+                    <select id="categoryFilter">
+                        <option value="">All Categories</option>
+                    </select>
+                    <select id="statusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Ongoing">Ongoing</option>
+                    </select>
+                    <select id="impactFilter">
+                        <option value="0">All Impact Scores</option>
+                        <option value="85">High Impact (85+)</option>
+                        <option value="70">Medium+ (70+)</option>
+                    </select>
+                    <select id="yearFilter">
+                        <option value="">All Years</option>
+                        <option value="2023">2023</option>
+                        <option value="2022">2022</option>
+                        <option value="2021">2021</option>
+                        <option value="2020">2020</option>
+                    </select>
+                    <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="policySearch"
+                            placeholder="Search reform..." /></div>
+                    <span class="text-muted" id="policyCount" style="font-size:.8rem;white-space:nowrap"></span>
+                </div>
+
+                <!-- Layout: Timeline + Chart -->
+                <div class="grid-2 section animate-fade-in-delay-3">
+                    <div>
+                        <div class="section-header">
+                            <h3>Reform Timeline</h3>
+                        </div>
+                        <div class="timeline" id="policyTimeline"></div>
+                    </div>
+                    <div>
+                        <div class="card mb-6">
+                            <div class="card-title"><span class="title-dot"></span>Impact Score by Country</div>
+                            <div class="chart-container" style="height:260px"><canvas id="impactChart"></canvas></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-title"><span class="title-dot"></span>Reforms by Category</div>
+                            <div class="chart-container" style="height:220px"><canvas id="categoryChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Full Table -->
+                <div class="card section">
+                    <div class="card-title"><span class="title-dot"></span>Full Reform Registry</div>
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Country</th>
+                                    <th>Reform Title</th>
+                                    <th>Category</th>
+                                    <th>Date</th>
+                                    <th>Impact Score</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="policyTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Policy Reforms', 'Ministry of Investment • Reform Timeline & Impact');
+        AIWidget.init();
+        let allPolicy = [];
+
+        async function loadPage() {
+            allPolicy = await DataService.getPolicyReforms();
+            const avgScore = Math.round(allPolicy.reduce((s, p) => s + p.impactScore, 0) / allPolicy.length);
+
+            // KPIs
+            const byStatus = allPolicy.reduce((a, p) => { a[p.status] = (a[p.status] || 0) + 1; return a }, {});
+            document.getElementById('policyKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-icon icon-gold">📋</div><div class="kpi-label">Total Reforms</div><div class="kpi-value">${allPolicy.length}</div><div class="kpi-change up">↑ +5 in 2023</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-green">✅</div><div class="kpi-label">Active Reforms</div><div class="kpi-value">${byStatus['Active'] || 0}</div><div class="kpi-change up">↑ ${allPolicy.filter(p => p.impactScore >= 85).length} high-impact</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-blue">📊</div><div class="kpi-label">Avg Impact Score</div><div class="kpi-value">${avgScore}/100</div><div class="kpi-change up">↑ Strong reform momentum</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-purple">🌍</div><div class="kpi-label">Countries Reforming</div><div class="kpi-value">${new Set(allPolicy.map(p => p.country)).size}</div><div class="kpi-change up">↑ Broad reform coalition</div></div>`;
+
+            // Filters populate
+            const cf = document.getElementById('countryFilter');
+            const catf = document.getElementById('categoryFilter');
+            [...new Set(allPolicy.map(p => p.country))].sort().forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cf.appendChild(o); });
+            [...new Set(allPolicy.map(p => p.category))].sort().forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; catf.appendChild(o); });
+
+            renderAll();
+            renderCharts();
+        }
+
+        function getFiltered() {
+            const country = document.getElementById('countryFilter').value;
+            const category = document.getElementById('categoryFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            const minScore = +document.getElementById('impactFilter').value || 0;
+            const year = document.getElementById('yearFilter').value;
+            const search = document.getElementById('policySearch').value.toLowerCase();
+            let data = [...allPolicy];
+            if (country) data = data.filter(p => p.country === country);
+            if (category) data = data.filter(p => p.category === category);
+            if (status) data = data.filter(p => p.status === status);
+            if (minScore) data = data.filter(p => p.impactScore >= minScore);
+            if (year) data = data.filter(p => new Date(p.date).getFullYear() === +year);
+            if (search) data = data.filter(p => p.title.toLowerCase().includes(search) || p.description.toLowerCase().includes(search) || p.country.toLowerCase().includes(search));
+            return data.sort((a, b) => new Date(b.date) - new Date(a.date));
+        }
+
+        function renderAll() {
+            const data = getFiltered();
+            document.getElementById('policyCount').textContent = `${data.length} reforms`;
+
+            // Timeline
+            document.getElementById('policyTimeline').innerHTML = data.map((p, i) => `
+    <div class="timeline-item" style="animation-delay:${i * 0.05}s">
+      <div class="timeline-date">${new Date(p.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</div>
+      <div class="flex gap-2" style="margin-bottom:6px;flex-wrap:wrap">
+        <span style="font-size:1.1rem">${p.flag}</span>
+        <span class="badge badge-muted">${p.category}</span>
+        <span class="badge ${p.impactScore >= 85 ? 'badge-gold' : p.impactScore >= 70 ? 'badge-info' : 'badge-muted'}">Impact: ${p.impactScore}</span>
+        <span class="badge ${p.status === 'Active' ? 'badge-success' : 'badge-warning'}">${p.status}</span>
+      </div>
+      <div class="timeline-title">${p.title}</div>
+      <div class="timeline-body">${p.description.slice(0, 140)}...</div>
+      ${p.outcomes?.length ? `<div style="margin-top:var(--space-2);font-size:.78rem;color:var(--color-text-muted)">${p.outcomes.slice(0, 2).map(o => `✓ ${o}`).join(' · ')}</div>` : ''}
+    </div>`).join('');
+
+            // Table
+            document.getElementById('policyTableBody').innerHTML = data.map(p => `
+    <tr>
+      <td>${p.flag} ${p.country}</td>
+      <td class="td-primary">${p.title}</td>
+      <td><span class="badge badge-muted" style="font-size:.65rem">${p.category}</span></td>
+      <td>${new Date(p.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}</td>
+      <td><div class="flex gap-2" style="align-items:center"><strong class="${p.impactScore >= 85 ? 'text-gold' : p.impactScore >= 70 ? 'text-success' : 'text-warning'}">${p.impactScore}</strong><div class="progress-bar-wrap" style="width:60px"><div class="progress-bar-fill progress-gold" style="width:${p.impactScore}%"></div></div></div></td>
+      <td><span class="badge ${p.status === 'Active' ? 'badge-success' : 'badge-warning'}">${p.status}</span></td>
+    </tr>`).join('');
+        }
+
+        function renderCharts() {
+            // Impact by country
+            const byCountry = {};
+            allPolicy.forEach(p => {
+                if (!byCountry[p.country]) byCountry[p.country] = { sum: 0, count: 0 };
+                byCountry[p.country].sum += p.impactScore;
+                byCountry[p.country].count++;
+            });
+            const entries = Object.entries(byCountry).map(([c, v]) => ({ c, avg: Math.round(v.sum / v.count) })).sort((a, b) => b.avg - a.avg);
+            Charts.bar('impactChart', {
+                labels: entries.map(e => `${COUNTRIES_DATA.find(c => c.name === e.c)?.flag || ''} ${e.c}`),
+                datasets: [{
+                    label: 'Avg Impact Score', data: entries.map(e => e.avg),
+                    colors: entries.map(e => (e.avg >= 85 ? '#c9a227' : e.avg >= 70 ? '#3b7cff' : '#94a3b8') + 'cc')
+                }],
+                horizontal: true
+            });
+            // By category
+            const byCat = {};
+            allPolicy.forEach(p => { byCat[p.category] = (byCat[p.category] || 0) + 1; });
+            Charts.donut('categoryChart', {
+                labels: Object.keys(byCat), data: Object.values(byCat),
+                colors: ['#c9a227', '#3b7cff', '#00c8e0', '#22c55e', '#7c3aed', '#f59e0b', '#ef4444', '#00c49f']
+            });
+        }
+
+        function exportData() { ReportGenerator.exportPolicyReforms(getFiltered()); }
+        ['countryFilter', 'categoryFilter', 'statusFilter', 'impactFilter', 'yearFilter'].forEach(id => document.getElementById(id)?.addEventListener('change', renderAll));
+        document.getElementById('policySearch')?.addEventListener('input', renderAll);
+        loadPage();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Investment Testimonials — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Testimonials</div>
+                            <h1>Investor Testimonials</h1>
+                            <p>Real investment success stories from global companies across sectors — demonstrating the
+                                tangible impact of CEPA agreements and investment facilitation.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Investor Testimonials Report')">📄 Export
+                                PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid-4 section animate-fade-in-delay-1" id="testimonialKpis"></div>
+
+                <!-- Filters -->
+                <div class="filters-bar animate-fade-in-delay-2">
+                    <div class="filter-label">Filter:</div>
+                    <select id="sectorFilter">
+                        <option value="">All Sectors</option>
+                    </select>
+                    <select id="countryFilter">
+                        <option value="">All Countries</option>
+                    </select>
+                    <select id="ratingFilter">
+                        <option value="0">All Ratings</option>
+                        <option value="5">5 Stars</option>
+                        <option value="4">4+ Stars</option>
+                    </select>
+                    <select id="sortFilter">
+                        <option value="investmentValue">Sort: Investment Size</option>
+                        <option value="investmentYear">Sort: Year</option>
+                    </select>
+                    <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="testimonialSearch"
+                            placeholder="Search..." /></div>
+                    <span class="text-muted" id="testimonialCount" style="font-size:.8rem;white-space:nowrap"></span>
+                </div>
+
+                <!-- ROI + Sector Charts -->
+                <div class="grid-2 section animate-fade-in-delay-3">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Investment Size by Sector (USD M)</div>
+                        <div class="chart-container" style="height:250px"><canvas id="sectorChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Investor Origin Countries</div>
+                        <div class="chart-container" style="height:250px"><canvas id="countryChart"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- Testimonial Cards -->
+                <div class="section">
+                    <div class="section-header">
+                        <h3>Investor Stories</h3>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:var(--space-5)"
+                        id="testimonialGrid"></div>
+                </div>
+
+                <!-- CTA -->
+                <div class="gradient-card-gold section" style="text-align:center;padding:var(--space-10)">
+                    <div style="font-size:1.8rem;margin-bottom:var(--space-4)">🌍</div>
+                    <h2 style="margin-bottom:var(--space-3)">Ready to Invest?</h2>
+                    <p style="max-width:500px;margin:0 auto var(--space-6)">Connect with the Ministry of Investment team
+                        for personalized investment facilitation, regulatory guidance, and CEPA benefit analysis.</p>
+                    <div class="flex gap-3" style="justify-content:center;flex-wrap:wrap">
+                        <button class="btn btn-primary" onclick="document.getElementById('aiToggle')?.click()">🤖 Ask AI
+                            Investment Advisor</button>
+                        <button class="btn btn-secondary"
+                            onclick="ReportGenerator.exportPDF('Investment Opportunities Report')">📄 Download
+                            Investment Guide</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Investment Testimonials', 'Ministry of Investment • Investor Success Stories');
+        AIWidget.init();
+        let allTestimonials = [];
+
+        async function loadPage() {
+            allTestimonials = await DataService.getTestimonials();
+            const totalInv = allTestimonials.reduce((s, t) => s + t.investmentValue, 0);
+            const avgRating = (allTestimonials.reduce((s, t) => s + t.rating, 0) / allTestimonials.length).toFixed(1);
+
+            // KPIs
+            document.getElementById('testimonialKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-icon icon-gold">💰</div><div class="kpi-label">Total Investment Captured</div><div class="kpi-value">$${totalInv.toLocaleString()}M</div><div class="kpi-change up">↑ Direct + facilitated</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-blue">🌍</div><div class="kpi-label">Investor Countries</div><div class="kpi-value">${new Set(allTestimonials.map(t => t.country)).size}</div><div class="kpi-change up">↑ 4 continents</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-green">📈</div><div class="kpi-label">Average ROI Reported</div><div class="kpi-value">+34%</div><div class="kpi-change up">↑ above project estimates</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-purple">⭐</div><div class="kpi-label">Average Satisfaction</div><div class="kpi-value">${avgRating}/5</div><div class="kpi-change up">↑ ${allTestimonials.filter(t => t.rating === 5).length} five-star reviews</div></div>`;
+
+            // Populate filters
+            const sf = document.getElementById('sectorFilter');
+            const cf = document.getElementById('countryFilter');
+            [...new Set(allTestimonials.map(t => t.sector))].sort().forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; sf.appendChild(o); });
+            [...new Set(allTestimonials.map(t => t.country))].sort().forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cf.appendChild(o); });
+
+            renderAll();
+            renderCharts();
+        }
+
+        function getFiltered() {
+            const sector = document.getElementById('sectorFilter').value;
+            const country = document.getElementById('countryFilter').value;
+            const rating = +document.getElementById('ratingFilter').value || 0;
+            const sort = document.getElementById('sortFilter').value;
+            const search = document.getElementById('testimonialSearch').value.toLowerCase();
+            let data = [...allTestimonials];
+            if (sector) data = data.filter(t => t.sector === sector);
+            if (country) data = data.filter(t => t.country === country);
+            if (rating) data = data.filter(t => t.rating >= rating);
+            if (search) data = data.filter(t => t.company.toLowerCase().includes(search) || t.quote.toLowerCase().includes(search) || t.sector.toLowerCase().includes(search));
+            data.sort((a, b) => b[sort] - a[sort]);
+            return data;
+        }
+
+        function renderAll() {
+            const data = getFiltered();
+            document.getElementById('testimonialCount').textContent = `${data.length} testimonials`;
+
+            document.getElementById('testimonialGrid').innerHTML = data.map((t, i) => `
+    <div class="testimonial-card animate-fade-in" style="animation-delay:${i * 0.06}s">
+      <div class="testimonial-meta">
+        <div>
+          <div class="star-rating">${'★'.repeat(t.rating)}${'☆'.repeat(5 - t.rating)}</div>
+          <span class="badge badge-gold" style="margin-top:4px;display:inline-block">${t.sector}</span>
+        </div>
+        <div class="roi-badge">${t.roi} ROI</div>
+      </div>
+      <div class="testimonial-quote">"${t.quote}"</div>
+      <div style="margin-bottom:var(--space-4)">
+        ${(t.highlights || []).map(h => `<div style="font-size:.78rem;color:var(--color-text-muted);padding:2px 0">✓ <span style="color:var(--color-text-secondary)">${h}</span></div>`).join('')}
+      </div>
+      <div class="testimonial-author">
+        <div class="author-avatar">${t.investorName.split(' ').map(n => n[0]).join('')}</div>
+        <div>
+          <div class="author-name">${t.investorName}</div>
+          <div class="author-role">${t.investorRole} · ${t.company}</div>
+        </div>
+        <div style="margin-left:auto;text-align:right">
+          <div style="font-size:1.2rem">${t.flag}</div>
+          <div style="font-size:.72rem;color:var(--color-text-muted)">${t.country}</div>
+          <div style="font-size:.72rem;font-weight:700;color:var(--color-gold)">$${t.investmentValue}M</div>
+        </div>
+      </div>
+    </div>`).join('');
+        }
+
+        function renderCharts() {
+            Charts.bar('sectorChart', {
+                labels: allTestimonials.map(t => t.sector.split(' ')[0]),
+                datasets: [{
+                    label: 'Investment (USD M)', data: allTestimonials.map(t => t.investmentValue),
+                    colors: allTestimonials.map((_, i) => Charts.PALETTE[i % Charts.PALETTE.length] + 'cc')
+                }],
+                horizontal: true
+            });
+            const countryCount = {};
+            allTestimonials.forEach(t => { countryCount[t.country] = (countryCount[t.country] || 0) + 1; });
+            Charts.donut('countryChart', {
+                labels: Object.keys(countryCount),
+                data: Object.values(countryCount),
+                colors: Charts.PALETTE.slice(0, Object.keys(countryCount).length)
+            });
+        }
+
+        ['sectorFilter', 'countryFilter', 'ratingFilter', 'sortFilter'].forEach(id => document.getElementById(id)?.addEventListener('change', renderAll));
+        document.getElementById('testimonialSearch')?.addEventListener('input', renderAll);
+        loadPage();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Economic Indicators — Investment Intelligence Platform</title>
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> Economic Indicators
+                            </div>
+                            <h1>Economic Indicators</h1>
+                            <p>Time-series analysis of GDP, FDI, inflation and exchange rates across 20 countries — 2013
+                                to 2025.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportData()">📥 Export CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('Economic Indicators Report')">📄 PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="filters-bar animate-fade-in-delay-1">
+                    <div class="filter-label">Country:</div>
+                    <select id="countryPicker" multiple style="min-width:200px;height:60px"></select>
+                    <div class="filter-divider"></div>
+                    <div class="filter-label">Indicator:</div>
+                    <select id="indicatorPicker">
+                        <option value="gdpSeries">GDP (USD Billions)</option>
+                        <option value="fdiSeries">FDI Inflows (USD Billions)</option>
+                        <option value="inflationSeries">Inflation Rate (%)</option>
+                    </select>
+                    <div class="filter-divider"></div>
+                    <div class="filter-label">Year Range:</div>
+                    <select id="yearFrom">
+                        <option value="0">2013</option>
+                        <option value="2">2015</option>
+                        <option value="5">2018</option>
+                        <option value="8">2021</option>
+                    </select>
+                    <span class="text-muted" style="font-size:.8rem">→</span>
+                    <select id="yearTo">
+                        <option value="12" selected>2025</option>
+                        <option value="10">2023</option>
+                        <option value="9">2022</option>
+                    </select>
+                    <button class="btn btn-primary btn-sm" onclick="renderChart()">Apply</button>
+                </div>
+
+                <!-- Main Chart -->
+                <div class="card section animate-fade-in-delay-2">
+                    <div class="card-title flex-between">
+                        <span><span class="title-dot"></span><span id="chartTitle">GDP Trend Comparison (USD
+                                B)</span></span>
+                        <div class="flex gap-2">
+                            <button class="btn-icon" onclick="toggleChartType()" title="Toggle Chart Type"
+                                id="chartTypeBtn">📊</button>
+                        </div>
+                    </div>
+                    <div class="chart-container" style="height:380px"><canvas id="mainEconomicChart"></canvas></div>
+                </div>
+
+                <!-- Snapshot Cards -->
+                <div class="section">
+                    <div class="section-header">
+                        <h3>2025 Snapshot — All Countries</h3>
+                    </div>
+                    <div class="card">
+                        <div class="table-wrapper">
+                            <table class="data-table" id="snapshotTable">
+                                <thead>
+                                    <tr>
+                                        <th>Country</th>
+                                        <th>GDP (USD B)</th>
+                                        <th>GDP Growth</th>
+                                        <th>FDI Inflows</th>
+                                        <th>FDI Growth</th>
+                                        <th>Inflation</th>
+                                        <th>Unemployment</th>
+                                        <th>Trade Balance</th>
+                                        <th>Competitiveness</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="snapshotBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Scatter: FDI vs GDP Growth -->
+                <div class="grid-2 section">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>FDI Inflows vs GDP Growth (2025)</div>
+                        <div class="chart-container" style="height:300px"><canvas id="scatterChart"></canvas></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Regional GDP Distribution (USD B)</div>
+                        <div class="chart-container" style="height:300px"><canvas id="regionGDPChart"></canvas></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+    <script>
+        Nav.init('Economic Indicators', 'Ministry of Investment • Time-Series Analysis');
+        AIWidget.init();
+        let allCountries = [], chartType = 'line';
+
+        async function loadPage() {
+            allCountries = await DataService.getCountries();
+            const picker = document.getElementById('countryPicker');
+            allCountries.forEach(c => {
+                const o = document.createElement('option');
+                o.value = c.id; o.textContent = `${c.flag} ${c.name}`;
+                if (['ae', 'in', 'sg', 'sa', 'cn'].includes(c.id)) o.selected = true;
+                picker.appendChild(o);
+            });
+            renderChart();
+            renderSnapshot();
+            renderScatter();
+            renderRegionalGDP();
+        }
+
+        function getSelectedCountries() {
+            const picker = document.getElementById('countryPicker');
+            const selected = Array.from(picker.selectedOptions).map(o => o.value);
+            return selected.length ? allCountries.filter(c => selected.includes(c.id)) : allCountries.slice(0, 5);
+        }
+
+        function renderChart() {
+            const countries = getSelectedCountries();
+            const indicator = document.getElementById('indicatorPicker').value;
+            const from = +document.getElementById('yearFrom').value;
+            const to = +document.getElementById('yearTo').value + 1;
+            const years = (COUNTRIES_DATA[0]?.economicData?.years || []).slice(from, to);
+            const labels = { gdpSeries: 'GDP (USD B)', fdiSeries: 'FDI Inflows (USD B)', inflationSeries: 'Inflation (%)' };
+            document.getElementById('chartTitle').textContent = `${labels[indicator] || indicator} — ${years[0]}–${years[years.length - 1]}`;
+
+            Charts.line('mainEconomicChart', {
+                labels: years,
+                datasets: countries.map((c, i) => ({
+                    label: `${c.flag} ${c.name}`,
+                    data: (c.economicData?.[indicator] || []).slice(from, to),
+                    color: Charts.PALETTE[i % Charts.PALETTE.length]
+                })),
+                yLabel: labels[indicator]
+            });
+        }
+
+        function toggleChartType() {
+            chartType = chartType === 'line' ? 'bar' : 'line';
+            document.getElementById('chartTypeBtn').textContent = chartType === 'line' ? '📊' : '📈';
+            renderChart();
+        }
+
+        function renderSnapshot() {
+            document.getElementById('snapshotBody').innerHTML = allCountries.map(c => `
+    <tr>
+      <td class="td-primary">${c.flag} ${c.name}</td>
+      <td>$${c.gdp.toLocaleString()}B</td>
+      <td class="${c.gdpGrowth > 3 ? 'text-success' : c.gdpGrowth > 0 ? '' : 'text-danger'}">${c.gdpGrowth > 0 ? '+' : ''}${c.gdpGrowth}%</td>
+      <td>$${c.fdiInflow}B</td>
+      <td class="${c.fdiGrowth > 0 ? 'text-success' : 'text-danger'}">${c.fdiGrowth > 0 ? '+' : ''}${c.fdiGrowth}%</td>
+      <td class="${c.inflation > 10 ? 'text-danger' : c.inflation > 5 ? 'text-warning' : 'text-success'}">${c.inflation}%</td>
+      <td>${c.unemployment}%</td>
+      <td class="${c.tradeBalance >= 0 ? 'text-success' : 'text-danger'}">$${c.tradeBalance}B</td>
+      <td>${c.competitivenessIndex || '—'}</td>
+    </tr>`).join('');
+        }
+
+        function renderScatter() {
+            Charts.scatter('scatterChart', {
+                datasets: [{
+                    label: 'Countries',
+                    data: allCountries.map(c => ({ x: c.gdpGrowth, y: c.fdiInflow, label: c.name })),
+                    color: '#c9a227', radius: allCountries.map(c => Math.max(5, c.gdp / 400))
+                }],
+                xLabel: 'GDP Growth (%)',
+                yLabel: 'FDI Inflows (USD B)'
+            });
+        }
+
+        function renderRegionalGDP() {
+            const regions = {};
+            allCountries.forEach(c => { regions[c.region] = (regions[c.region] || 0) + c.gdp; });
+            Charts.bar('regionGDPChart', {
+                labels: Object.keys(regions),
+                datasets: [{
+                    label: 'GDP (USD B)', data: Object.values(regions).map(v => +v.toFixed(0)),
+                    colors: Object.keys(regions).map((_, i) => Charts.PALETTE[i % Charts.PALETTE.length] + 'cc')
+                }],
+                horizontal: true, yLabel: 'Region'
+            });
+        }
+
+        function exportData() {
+            const countries = getSelectedCountries();
+            ReportGenerator.exportCountries(countries);
+        }
+
+        loadPage();
+    </script>
+</body>
+
+</html>

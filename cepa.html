@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CEPA Agreements — Investment Intelligence Platform</title>
+    <meta name="description"
+        content="Comprehensive CEPA and investment agreement dashboard with tariff schedules, bilateral trade flows, and comparative analysis." />
+    <link rel="stylesheet" href="css/global.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/dashboard.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar" id="sidebar"></aside>
+        <div class="main-content" id="mainContent">
+            <header class="topbar" id="topbar"></header>
+            <main class="page-content">
+                <div class="page-header animate-fade-in">
+                    <div class="page-header-inner">
+                        <div>
+                            <div class="breadcrumb"><a href="index.html">🏠 Home</a> <span>›</span> CEPA Agreements
+                            </div>
+                            <h1>CEPA & Investment Agreements</h1>
+                            <p>Comprehensive analysis of bilateral and multilateral investment agreements, tariff
+                                schedules, and trade flow performance.</p>
+                        </div>
+                        <div class="flex gap-3">
+                            <button class="btn btn-secondary btn-sm" onclick="exportData()">📥 Export CSV</button>
+                            <button class="btn btn-primary btn-sm"
+                                onclick="ReportGenerator.exportPDF('CEPA Agreements Report')">📄 Export PDF</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid-4 section animate-fade-in-delay-1" id="cepaKpis"></div>
+
+                <!-- Filters -->
+                <div class="filters-bar animate-fade-in-delay-2">
+                    <div class="filter-label">Filter:</div>
+                    <select id="countryFilter">
+                        <option value="">All Countries</option>
+                    </select>
+                    <select id="statusFilter">
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="In Negotiation">Negotiating</option>
+                    </select>
+                    <select id="yearFilter">
+                        <option value="">All Years</option>
+                        <option value="2022">2022+</option>
+                        <option value="2023">2023+</option>
+                    </select>
+                    <select id="sortCepa">
+                        <option value="score">Sort: CEPA Score</option>
+                        <option value="tariffReduction">Sort: Tariff Reduction</option>
+                        <option value="currentBilateralTrade">Sort: Trade Volume</option>
+                    </select>
+                    <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="searchCepa"
+                            placeholder="Search agreement..." /></div>
+                    <div class="filter-divider"></div>
+                    <span class="text-muted" id="cepaCount" style="font-size:.8rem;white-space:nowrap"></span>
+                </div>
+
+                <!-- CEPA Cards Grid -->
+                <div class="section animate-fade-in-delay-3">
+                    <div class="section-header">
+                        <h3>Active Agreements</h3>
+                    </div>
+                    <div class="cepa-score-grid" id="cepaCards"></div>
+                </div>
+
+                <!-- Detail Panel -->
+                <div id="cepaDetail" class="section"></div>
+
+                <!-- Charts -->
+                <div class="grid-2 section">
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Bilateral Trade Growth (Top 6 Agreements)
+                        </div>
+                        <div class="chart-container" style="height:280px"><canvas id="tradeGrowthLineChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title"><span class="title-dot"></span>Tariff Reduction Achieved (%)</div>
+                        <div class="chart-container" style="height:280px"><canvas id="tariffRedChart"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- Agreement Table -->
+                <div class="card section">
+                    <div class="card-title flex-between">
+                        <span><span class="title-dot"></span>Full Agreement Registry</span>
+                        <button class="btn btn-ghost btn-sm" onclick="exportData()">📥 CSV</button>
+                    </div>
+                    <div class="table-wrapper">
+                        <table class="data-table" id="cepaTable">
+                            <thead>
+                                <tr>
+                                    <th>Agreement</th>
+                                    <th>Countries</th>
+                                    <th>Type</th>
+                                    <th>Effective Date</th>
+                                    <th>Goods Coverage</th>
+                                    <th>MFN → CEPA Rate</th>
+                                    <th>Trade (USD B)</th>
+                                    <th>Score</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cepaTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="js/data/countries.js"></script>
+    <script src="js/data/cepa.js"></script>
+    <script src="js/data/tariffs.js"></script>
+    <script src="js/data/policy.js"></script>
+    <script src="js/data/testimonials.js"></script>
+    <script src="js/data/analytics.js"></script>
+    <script src="js/api/dataService.js"></script>
+    <script src="js/modules/scoreEngine.js"></script>
+    <script src="js/modules/charts.js"></script>
+    <script src="js/modules/reportGenerator.js"></script>
+    <script src="js/modules/aiAdvisor.js"></script>
+    <script src="js/layout/nav.js"></script>
+
+    <script>
+        Nav.init('CEPA Agreements', 'Ministry of Investment • 12 Active Agreements');
+        AIWidget.init();
+
+        let allAgreements = [], selectedCepa = null;
+
+        async function loadPage() {
+            allAgreements = await DataService.getCEPA();
+
+            // KPIs
+            const avgTariffRed = (allAgreements.reduce((s, a) => s + a.tariffReduction, 0) / allAgreements.length).toFixed(1);
+            const totalTrade = allAgreements.reduce((s, a) => s + a.currentBilateralTrade, 0).toFixed(1);
+            const avgScore = Math.round(allAgreements.reduce((s, a) => s + a.score, 0) / allAgreements.length);
+            document.getElementById('cepaKpis').innerHTML = `
+    <div class="kpi-card"><div class="kpi-icon icon-teal">🤝</div><div class="kpi-label">Active Agreements</div><div class="kpi-value">${allAgreements.filter(a => a.status === 'Active').length}</div><div class="kpi-change up">↑ 3 new in 2023</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-gold">📉</div><div class="kpi-label">Avg Tariff Reduction</div><div class="kpi-value">${avgTariffRed}%</div><div class="kpi-change up">↑ vs 0% pre-CEPA</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-blue">💱</div><div class="kpi-label">Bilateral Trade Covered</div><div class="kpi-value">$${totalTrade}B</div><div class="kpi-change up">↑ +18% avg growth</div></div>
+    <div class="kpi-card"><div class="kpi-icon icon-purple">🏆</div><div class="kpi-label">Avg CEPA Score</div><div class="kpi-value">${avgScore}/100</div><div class="kpi-change up">↑ Excellent rating</div></div>`;
+
+            // Country filter options
+            const cf = document.getElementById('countryFilter');
+            const countries = [...new Set(allAgreements.flatMap(a => [a.country1, a.country2]))].sort();
+            countries.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cf.appendChild(o); });
+
+            renderAll();
+            renderCharts();
+        }
+
+        function getFiltered() {
+            const country = document.getElementById('countryFilter').value;
+            const status = document.getElementById('statusFilter').value;
+            const year = document.getElementById('yearFilter').value;
+            const sortKey = document.getElementById('sortCepa').value;
+            const search = document.getElementById('searchCepa').value.toLowerCase();
+            let data = [...allAgreements];
+            if (country) data = data.filter(a => a.country1 === country || a.country2 === country);
+            if (status) data = data.filter(a => a.status === status);
+            if (search) data = data.filter(a => a.name.toLowerCase().includes(search) || a.country1.toLowerCase().includes(search) || a.country2.toLowerCase().includes(search));
+            if (year) data = data.filter(a => new Date(a.effectiveDate).getFullYear() >= +year);
+            data.sort((a, b) => b[sortKey] - a[sortKey]);
+            return data;
+        }
+
+        function renderAll() {
+            const data = getFiltered();
+            document.getElementById('cepaCount').textContent = `${data.length} agreements`;
+            // Cards
+            document.getElementById('cepaCards').innerHTML = data.map(a => `
+    <div class="cepa-country-card ${selectedCepa === a.id ? 'selected' : ''}" onclick="showDetail('${a.id}')">
+      <div class="flex-between mb-4">
+        <div style="font-size:1.5rem">${a.country1Flag} ${a.country2Flag}</div>
+        <span class="badge ${a.status === 'Active' ? 'badge-success' : 'badge-warning'}">${a.status}</span>
+      </div>
+      <div style="font-size:.78rem;font-weight:600;color:var(--color-text-muted);margin-bottom:4px">${a.type}</div>
+      <div style="font-weight:700;font-size:.95rem;margin-bottom:var(--space-3)">${a.name}</div>
+      <div class="country-score ${ScoreEngine.getScoreColor(a.score).class}">${a.score}</div>
+      <div style="font-size:.7rem;color:var(--color-text-muted);margin-bottom:var(--space-2)">CEPA Score</div>
+      <div class="score-bar"><div style="width:${a.score}%;height:100%;background:${ScoreEngine.getScoreColor(a.score).hex};border-radius:99px;transition:width .8s ease"></div></div>
+      <div style="margin-top:var(--space-3);font-size:.78rem;color:var(--color-text-muted)">Trade: <strong style="color:var(--color-text-primary)">$${a.currentBilateralTrade}B</strong> · Tariff ↓ <strong style="color:var(--color-success)">${a.tariffReduction}%</strong></div>
+    </div>`).join('');
+
+            // Table
+            document.getElementById('cepaTableBody').innerHTML = data.map(a => `
+    <tr onclick="showDetail('${a.id}')" style="cursor:pointer">
+      <td class="td-primary">${a.name}</td>
+      <td>${a.country1Flag} ${a.country1} & ${a.country2Flag} ${a.country2}</td>
+      <td><span class="badge badge-muted" style="font-size:.65rem">${a.type.split(' ').map(w => w[0]).join('')}</span></td>
+      <td>${new Date(a.effectiveDate).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}</td>
+      <td>${a.coverageGoods}%</td>
+      <td>${a.avgMFNRate}% → <strong style="color:var(--color-success)">${a.avgCEPARate}%</strong></td>
+      <td>$${a.currentBilateralTrade}B</td>
+      <td><strong class="${ScoreEngine.getScoreColor(a.score).class}">${a.score}</strong></td>
+      <td><span class="badge ${a.status === 'Active' ? 'badge-success' : 'badge-warning'}">${a.status}</span></td>
+    </tr>`).join('');
+        }
+
+        async function showDetail(id) {
+            selectedCepa = id;
+            const a = await DataService.getCEPAById(id);
+            if (!a) return;
+            document.getElementById('cepaDetail').innerHTML = `
+    <div class="card">
+      <div class="flex-between mb-6">
+        <div><h3 style="margin:0">${a.country1Flag} ${a.country2Flag} ${a.name}</h3>
+          <div style="font-size:.85rem;color:var(--color-text-muted);margin-top:4px">${a.type} · Effective ${new Date(a.effectiveDate).toLocaleDateString('en-US', { dateStyle: 'long' })}</div></div>
+        <span class="badge ${a.status === 'Active' ? 'badge-success' : 'badge-warning'} " style="font-size:.8rem;padding:6px 14px">${a.status}</span>
+      </div>
+      <div class="grid-4 mb-6">
+        <div class="tariff-rate"><div class="rate-label">Goods Coverage</div><div class="rate-value text-gold">${a.coverageGoods}%</div></div>
+        <div class="tariff-rate"><div class="rate-label">Services Coverage</div><div class="rate-value">${a.coverageServices}%</div></div>
+        <div class="tariff-rate"><div class="rate-label">MFN Avg Rate</div><div class="rate-value text-danger">${a.avgMFNRate}%</div></div>
+        <div class="tariff-rate"><div class="rate-label">CEPA Avg Rate</div><div class="rate-value text-success">${a.avgCEPARate}%</div></div>
+      </div>
+      <div class="grid-2 mb-6">
+        <div>
+          <div class="card-title"><span class="title-dot"></span>Key Benefits</div>
+          ${(a.benefits || []).map(b => `<div class="feed-item" style="padding:var(--space-2) 0"><div class="feed-icon icon-teal" style="width:28px;height:28px;font-size:.8rem">✓</div><div class="feed-content" style="font-size:.85rem">${b}</div></div>`).join('')}
+        </div>
+        <div>
+          <div class="card-title"><span class="title-dot"></span>Top Sectors</div>
+          <div class="flex gap-2" style="flex-wrap:wrap;margin-bottom:var(--space-4)">${(a.sectors || []).map(s => `<span class="badge badge-gold">${s}</span>`).join('')}</div>
+          <div class="card-title" style="margin-top:var(--space-4)"><span class="title-dot"></span>Investment Flows (USD B)</div>
+          <div class="stat-row"><span class="stat-key">${a.country1} → ${a.country2}</span><span class="stat-val">$${Object.values(a.investmentFlows)[0]}B</span></div>
+          <div class="stat-row"><span class="stat-key">${a.country2} → ${a.country1}</span><span class="stat-val">$${Object.values(a.investmentFlows)[1]}B</span></div>
+          <div class="stat-row"><span class="stat-key">Projected Growth</span><span class="stat-val text-success">+${a.investmentFlows.projectedGrowth}%</span></div>
+        </div>
+      </div>
+      <div class="card-title"><span class="title-dot"></span>Bilateral Trade Trajectory (USD B)</div>
+      <div class="chart-container" style="height:220px"><canvas id="cepaDetailChart"></canvas></div>
+    </div>`;
+
+            const td = a.annualTradeData || [];
+            Charts.line('cepaDetailChart', {
+                labels: td.map(d => d.year),
+                datasets: [{ label: `${a.name} Bilateral Trade (USD B)`, data: td.map(d => d.trade), color: '#c9a227', fill: true }]
+            });
+        }
+
+        function renderCharts() {
+            const top6 = [...allAgreements].sort((a, b) => b.currentBilateralTrade - a.currentBilateralTrade).slice(0, 6);
+            Charts.bar('tradeGrowthLineChart', {
+                labels: top6.map(a => a.name.replace(' CEPA', '').replace(' Agreement', '')),
+                datasets: [
+                    { label: '2022 Growth %', data: top6.map(a => a.tradeGrowth2022 || 0), color: '#c9a227' },
+                    { label: '2023 Growth %', data: top6.map(a => a.tradeGrowth2023 || 0), color: '#3b7cff' },
+                    { label: '2024 Growth %', data: top6.map(a => a.tradeGrowth2024 || 0), color: '#00c8e0' }
+                ]
+            });
+            Charts.bar('tariffRedChart', {
+                labels: allAgreements.map(a => a.name.replace('UAE-', '').replace(' CEPA', '')),
+                datasets: [{
+                    label: 'Tariff Reduction %', data: allAgreements.map(a => a.tariffReduction),
+                    colors: allAgreements.map(a => ScoreEngine.getScoreColor(a.score).hex + 'cc')
+                }],
+                horizontal: true
+            });
+        }
+
+        function exportData() { ReportGenerator.exportCEPA(getFiltered()); }
+
+        ['countryFilter', 'statusFilter', 'yearFilter', 'sortCepa'].forEach(id => document.getElementById(id)?.addEventListener('change', renderAll));
+        document.getElementById('searchCepa')?.addEventListener('input', renderAll);
+        loadPage();
+    </script>
+</body>
+
+</html>

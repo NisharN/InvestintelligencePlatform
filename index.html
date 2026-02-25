@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Investment Intelligence Platform — Ministry of Investment</title>
+  <meta name="description" content="Government-grade investment intelligence portal with real-time analytics, CEPA dashboards, country profiles, and AI-powered investment insights." />
+  <link rel="stylesheet" href="css/global.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-container">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <!-- Main Content -->
+  <div class="main-content" id="mainContent">
+    <header class="topbar" id="topbar"></header>
+
+    <main class="page-content" id="pageContent">
+      <!-- Page Header -->
+      <div class="page-header animate-fade-in">
+        <div class="page-header-inner">
+          <div>
+            <div class="breadcrumb"><span>🏠</span> Overview</div>
+            <h1>Investment Intelligence Overview</h1>
+            <p>Real-time intelligence across 20 countries, 12 CEPA agreements, and global trade flows</p>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn btn-secondary btn-sm" onclick="ReportGenerator.exportPDF('Investment Intelligence Overview')">📄 Export PDF</button>
+            <button class="btn btn-primary btn-sm" id="refreshBtn">↻ Refresh</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid-4 section animate-fade-in-delay-1" id="kpiGrid"></div>
+
+      <!-- Quick Nav -->
+      <div class="section animate-fade-in-delay-2">
+        <div class="section-header"><h3>Intelligence Modules</h3></div>
+        <div class="quick-nav-grid" id="quickNav"></div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid-2 section animate-fade-in-delay-3">
+        <div class="card">
+          <div class="card-title"><span class="title-dot"></span>Top 10 Investment Destinations</div>
+          <div class="chart-container" style="height:300px">
+            <canvas id="topDestChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="title-dot"></span>FDI Inflows by Region (USD B)</div>
+          <div class="chart-container" style="height:300px">
+            <canvas id="fdiRegionChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- CEPA & Policy Row -->
+      <div class="grid-2 section animate-fade-in-delay-4">
+        <div class="card">
+          <div class="card-title"><span class="title-dot"></span>CEPA Agreement Landscape</div>
+          <div class="chart-container" style="height:260px">
+            <canvas id="cepaChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title flex-between">
+            <span><span class="title-dot"></span>Recent Policy Reforms</span>
+            <a href="policy-reforms.html" class="btn btn-ghost btn-sm">View All →</a>
+          </div>
+          <div id="policyFeed"></div>
+        </div>
+      </div>
+
+      <!-- Trade Growth & Score -->
+      <div class="grid-2 section">
+        <div class="card">
+          <div class="card-title"><span class="title-dot"></span>Trade Corridor Growth (YoY %)</div>
+          <div class="chart-container" style="height:280px">
+            <canvas id="tradeGrowthChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title flex-between">
+            <span><span class="title-dot"></span>Investment Score Leaderboard</span>
+            <a href="intelligence-score.html" class="btn btn-ghost btn-sm">Full Rankings →</a>
+          </div>
+          <div id="scoreLeaderboard"></div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Data -->
+<script src="js/data/countries.js"></script>
+<script src="js/data/cepa.js"></script>
+<script src="js/data/tariffs.js"></script>
+<script src="js/data/policy.js"></script>
+<script src="js/data/testimonials.js"></script>
+<script src="js/data/analytics.js"></script>
+<!-- Modules -->
+<script src="js/api/dataService.js"></script>
+<script src="js/modules/scoreEngine.js"></script>
+<script src="js/modules/charts.js"></script>
+<script src="js/modules/reportGenerator.js"></script>
+<script src="js/modules/aiAdvisor.js"></script>
+<script src="js/layout/nav.js"></script>
+
+<script>
+Nav.init('Investment Intelligence Dashboard', 'Ministry of Investment • Overview');
+AIWidget.init();
+
+async function initDashboard() {
+  const countries = await DataService.getCountries();
+  const cepaList  = await DataService.getCEPA();
+  const policy    = await DataService.getPolicyReforms();
+  const tariffs   = await DataService.getTariffs();
+
+  // KPI Cards
+  const totalFDI = countries.reduce((s, c) => s + (c.fdiInflow || 0), 0).toFixed(1);
+  const avgScore = Math.round(countries.reduce((s, c) => s + c.investmentScore, 0) / countries.length);
+  document.getElementById('kpiGrid').innerHTML = `
+    <div class="kpi-card animate-fade-in-delay-1">
+      <div class="kpi-icon icon-gold">💰</div>
+      <div class="kpi-label">Total FDI Tracked</div>
+      <div class="kpi-value" data-target="${totalFDI}">$0B</div>
+      <div class="kpi-change up">↑ +12.4% YoY across portfolio</div>
+    </div>
+    <div class="kpi-card animate-fade-in-delay-2">
+      <div class="kpi-icon icon-blue">🌍</div>
+      <div class="kpi-label">Countries Covered</div>
+      <div class="kpi-value" data-target="${countries.length}">0</div>
+      <div class="kpi-change up">↑ +3 new profiles this quarter</div>
+    </div>
+    <div class="kpi-card animate-fade-in-delay-3">
+      <div class="kpi-icon icon-teal">🤝</div>
+      <div class="kpi-label">Active Agreements</div>
+      <div class="kpi-value" data-target="${cepaList.length}">0</div>
+      <div class="kpi-change up">↑ 2 new CEPAs in 2024</div>
+    </div>
+    <div class="kpi-card animate-fade-in-delay-4">
+      <div class="kpi-icon icon-purple">📋</div>
+      <div class="kpi-label">Policy Reforms</div>
+      <div class="kpi-value" data-target="${policy.length}">0</div>
+      <div class="kpi-change up">↑ Avg. impact score 79/100</div>
+    </div>`;
+
+  // Animate count-up
+  document.querySelectorAll('.kpi-value[data-target]').forEach(el => {
+    const target = parseFloat(el.dataset.target);
+    const isFloat = String(target).includes('.');
+    let start = 0; const dur = 1200; const step = 16;
+    const inc = target / (dur / step);
+    const timer = setInterval(() => {
+      start = Math.min(start + inc, target);
+      el.textContent = isFloat ? `$${start.toFixed(1)}B` : Math.round(start);
+      if (start >= target) clearInterval(timer);
+    }, step);
+  });
+
+  // Quick Nav
+  const navItems = [
+    { icon:'🌍', label:'Country Profiles',   href:'country-profiles.html' },
+    { icon:'🤝', label:'CEPA Agreements',    href:'cepa.html' },
+    { icon:'📦', label:'Tariffs & Trade',    href:'tariffs.html' },
+    { icon:'📈', label:'Economic Data',      href:'economic.html' },
+    { icon:'🏆', label:'Investment Scores',  href:'intelligence-score.html' },
+    { icon:'📋', label:'Policy Reforms',     href:'policy-reforms.html' },
+    { icon:'💬', label:'Testimonials',       href:'testimonials.html' },
+    { icon:'📊', label:'Analytics',          href:'analytics.html' },
+  ];
+  document.getElementById('quickNav').innerHTML = navItems.map(n =>
+    `<a class="quick-nav-item" href="${n.href}">
+      <div class="qn-icon">${n.icon}</div>
+      <div class="qn-label">${n.label}</div>
+    </a>`).join('');
+
+  // Top Destinations Bar Chart
+  const topCountries = [...countries].sort((a, b) => b.investmentScore - a.investmentScore).slice(0, 10);
+  Charts.bar('topDestChart', {
+    labels: topCountries.map(c => c.flag + ' ' + c.name),
+    datasets: [{
+      label: 'Investment Score',
+      data: topCountries.map(c => c.investmentScore),
+      colors: topCountries.map(c => ScoreEngine.getScoreColor(c.investmentScore).hex + 'cc')
+    }],
+    horizontal: true,
+    yLabel: 'Investment Score'
+  });
+
+  // FDI by Region Donut
+  const regions = {};
+  countries.forEach(c => { regions[c.region] = (regions[c.region] || 0) + (c.fdiInflow || 0); });
+  Charts.donut('fdiRegionChart', {
+    labels: Object.keys(regions),
+    data: Object.values(regions).map(v => +v.toFixed(1)),
+    colors: ['#c9a227','#3b7cff','#00c8e0','#22c55e','#7c3aed','#f59e0b','#ef4444']
+  });
+
+  // CEPA Coverage Chart
+  Charts.bar('cepaChart', {
+    labels: cepaList.map(a => a.name.replace('UAE-','').replace(' CEPA','').replace(' Agreement','')),
+    datasets: [
+      { label: 'Goods Coverage %', data: cepaList.map(a => a.coverageGoods), color: '#c9a227' },
+      { label: 'Services Coverage %', data: cepaList.map(a => a.coverageServices), color: '#3b7cff' }
+    ],
+    stacked: false
+  });
+
+  // Trade Corridor Chart
+  const corridors = tariffs.tradeGrowthCorridors || [];
+  Charts.bar('tradeGrowthChart', {
+    labels: corridors.map(c => c.corridor),
+    datasets: [
+      { label: '2023 Growth %', data: corridors.map(c => c.growth2023), color: '#00c8e0' },
+      { label: '2024 Growth %', data: corridors.map(c => c.growth2024), color: '#c9a227' }
+    ],
+    horizontal: true
+  });
+
+  // Policy Feed
+  const recentPolicy = policy.slice(0, 5);
+  document.getElementById('policyFeed').innerHTML = recentPolicy.map(p => `
+    <div class="feed-item">
+      <div class="feed-icon icon-${p.impactScore >= 85 ? 'gold' : 'blue'}">${p.flag}</div>
+      <div class="feed-content">
+        <div class="feed-title">${p.title}</div>
+        <div class="feed-sub">${p.country} · ${p.category} · Score: ${p.impactScore}/100</div>
+      </div>
+      <div class="feed-time">${new Date(p.date).getFullYear()}</div>
+    </div>`).join('');
+
+  // Score Leaderboard
+  const ranked = ScoreEngine.rankCountries(countries).slice(0, 8);
+  document.getElementById('scoreLeaderboard').innerHTML = ranked.map(c => `
+    <div class="leaderboard-item">
+      <div class="leaderboard-rank ${c.rank <= 3 ? 'top-' + c.rank : ''}">${c.rank}</div>
+      <div class="country-flag">
+        <span class="flag-emoji">${c.flag}</span>
+        <div class="country-info">
+          <div class="country-name">${c.name}</div>
+          <div class="country-region">${c.region}</div>
+        </div>
+      </div>
+      <div>
+        <span class="font-bold ${c.class}" style="font-size:1.1rem">${c.score}</span>
+        <div class="progress-bar-wrap" style="width:80px;margin-top:4px">
+          <div class="progress-bar-fill progress-gold" style="width:${c.score}%"></div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+initDashboard();
+document.getElementById('refreshBtn')?.addEventListener('click', () => { Charts.destroyAll(); initDashboard(); });
+</script>
+</body>
+</html>
